@@ -1,0 +1,203 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Drone Light Show HD</title>
+    <style>
+        body {
+            margin: 0;
+            padding: 0;
+            overflow: hidden;
+            background: #03030c;
+        }
+        canvas {
+            display: block;
+            width: 100vw;
+            height: 100vh;
+        }
+    </style>
+</head>
+<body>
+<canvas id="canvas"></canvas>
+
+<script>
+const canvas = document.getElementById('canvas');
+const ctx = canvas.getContext('2d');
+
+function resize() {
+    canvas.width = window.innerWidth;
+    canvas.height = window.innerHeight;
+}
+resize();
+window.addEventListener('resize', resize);
+
+let particles = [];
+let fireworks = [];
+const NUM_PARTICLES = 8500; // Ultra-HD detail ke liye 8500 micro-drones
+
+// Yahan naam badal sakte hain
+const DISPLAY_NAME = "MERII JEENU"; 
+
+class Particle {
+    constructor() {
+        this.x = Math.random() * canvas.width;
+        this.y = canvas.height + Math.random() * 150;
+        this.targetX = this.x;
+        this.targetY = this.y;
+        this.size = Math.random() * 0.9 + 0.55; // Chhote aur sharp dots
+        this.speed = Math.random() * 0.05 + 0.03;
+        this.color = `hsl(${40 + Math.random() * 15}, 100%, ${78 + Math.random() * 20}%)`;
+    }
+
+    update() {
+        this.x += (this.targetX - this.x) * this.speed;
+        this.y += (this.targetY - this.y) * this.speed;
+    }
+
+    draw() {
+        ctx.fillStyle = this.color;
+        ctx.fillRect(this.x, this.y, this.size * 1.6, this.size * 1.6);
+    }
+}
+
+// 1. Pehle 3D Sphere banega
+function setSphereTargets() {
+    const centerX = canvas.width / 2;
+    const centerY = canvas.height * 0.42;
+    const radius = Math.min(canvas.width, canvas.height) * 0.28;
+
+    for (let i = 0; i < particles.length; i++) {
+        const phi = Math.acos(-1 + (2 * i) / particles.length);
+        const theta = Math.sqrt(particles.length * Math.PI) * phi;
+
+        particles[i].targetX = centerX + radius * Math.cos(theta) * Math.sin(phi);
+        particles[i].targetY = centerY + radius * Math.sin(theta) * Math.sin(phi);
+    }
+}
+
+// 2. Ultra-Clear Face & Name
+function setPortraitTargets(img) {
+    const tempCanvas = document.createElement('canvas');
+    const tempCtx = tempCanvas.getContext('2d');
+    const w = 240;
+    const h = 340;
+    tempCanvas.width = w;
+    tempCanvas.height = h;
+
+    tempCtx.fillStyle = '#ffffff';
+    tempCtx.fillRect(0, 0, w, h);
+
+    // Sirf Face aur Hand ko zoom karke center mein laayein
+    const sx = img.width * 0.05;
+    const sy = img.height * 0.16;
+    const sw = img.width * 0.90;
+    const sh = img.height * 0.62;
+    tempCtx.drawImage(img, sx, sy, sw, sh, 10, 0, w - 20, 275);
+
+    // Neeche saaf naam likhein
+    tempCtx.fillStyle = '#000000';
+    tempCtx.font = 'bold 28px Arial';
+    tempCtx.textAlign = 'center';
+    tempCtx.fillText(DISPLAY_NAME, w / 2, 320);
+
+    const imgData = tempCtx.getImageData(0, 0, w, h).data;
+    let points = [];
+
+    // Har ek pixel (step = 1) scan karein taaki aankhein aur lips bilkul sharp aayein
+    for (let y = 0; y < h; y += 1) {
+        for (let x = 0; x < w; x += 1) {
+            const index = (y * w + x) * 4;
+            const brightness = (imgData[index] + imgData[index + 1] + imgData[index + 2]) / 3;
+            if (brightness < 145) {
+                const scale = Math.min(canvas.width / 255, canvas.height / 420);
+                points.push({
+                    x: (x - w / 2) * scale + canvas.width / 2,
+                    y: (y - h / 2) * scale + canvas.height * 0.45
+                });
+            }
+        }
+    }
+
+    if (points.length === 0) return;
+
+    // Points ko evenly distribute karein taaki koi line chhoote nahi
+    for (let i = 0; i < particles.length; i++) {
+        const pointIndex = Math.floor((i / particles.length) * points.length);
+        const p = points[pointIndex];
+        particles[i].targetX = p.x + (Math.random() - 0.5) * 0.4;
+        particles[i].targetY = p.y + (Math.random() - 0.5) * 0.4;
+    }
+}
+
+function drawSkyline() {
+    ctx.fillStyle = '#080818';
+    ctx.fillRect(0, canvas.height - 48, canvas.width, 48);
+    for (let i = 0; i < canvas.width; i += 35) {
+        let h = 28 + (Math.sin(i) * 22 + 22);
+        ctx.fillRect(i, canvas.height - 48 - h, 32, h);
+    }
+}
+
+function createFirework() {
+    const x = Math.random() * canvas.width;
+    const y = Math.random() * (canvas.height * 0.42);
+    const hue = Math.random() * 360;
+    for (let i = 0; i < 35; i++) {
+        const angle = (Math.PI * 2 / 35) * i;
+        const speed = Math.random() * 2.5 + 1;
+        fireworks.push({
+            x, y,
+            vx: Math.cos(angle) * speed,
+            vy: Math.sin(angle) * speed,
+            alpha: 1,
+            color: `hsl(${hue}, 100%, 60%)`
+        });
+    }
+}
+
+for (let i = 0; i < NUM_PARTICLES; i++) {
+    particles.push(new Particle());
+}
+
+const img = new Image();
+img.src = 'face.png';
+
+setTimeout(() => setSphereTargets(), 400);
+setTimeout(() => {
+    if (img.complete && img.naturalWidth !== 0) {
+        setPortraitTargets(img);
+    }
+}, 4000);
+
+function animate() {
+    ctx.fillStyle = 'rgba(3, 3, 12, 0.35)';
+    ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+    drawSkyline();
+
+    if (Math.random() < 0.025) createFirework();
+
+    fireworks.forEach((fw, idx) => {
+        fw.x += fw.vx;
+        fw.y += fw.vy;
+        fw.alpha -= 0.02;
+        ctx.fillStyle = fw.color;
+        ctx.globalAlpha = Math.max(0, fw.alpha);
+        ctx.fillRect(fw.x, fw.y, 2, 2);
+        if (fw.alpha <= 0) fireworks.splice(idx, 1);
+    });
+    ctx.globalAlpha = 1;
+
+    particles.forEach(p => {
+        p.update();
+        p.draw();
+    });
+
+    requestAnimationFrame(animate);
+}
+
+animate();
+</script>
+</body>
+</html>
